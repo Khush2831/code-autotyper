@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Autotyper — Cross-Platform Desktop App</title>
+  <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #151a24;
+      --panel-2: #0b0e14;
+      --border: #252d3f;
+      --text: #e8ecf4;
+      --muted: #8b96aa;
+      --accent: #4f8cff;
+      --accent-hover: #3a77ee;
+      --danger: #e55353;
+      --danger-hover: #cc4040;
+      --warn: #f0ad4e;
+      --ok: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.3rem; margin: 0; letter-spacing: -0.01em; }
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.typing, .pill.countdown { border-color: var(--accent); color: var(--accent); }
+    .pill.paused { border-color: var(--warn); color: var(--warn); }
+    .pill.completed { border-color: var(--ok); color: var(--ok); }
+    .pill.error, .pill.stopped { border-color: var(--danger); color: var(--danger); }
+
+    .alert {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--warn);
+      background: rgba(240, 173, 78, 0.1);
+      color: #ffd79a;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+    .alert.show { display: block; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .editor-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stats {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    textarea {
+      width: 100%;
+      min-height: 300px;
+      background: var(--panel-2);
+      color: #f1f5fc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.5;
+      tab-size: 4;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea.dragover { border-color: var(--ok); background: #0e161d; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .wpm-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wpm-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .wpm-row input[type="number"] { width: 72px; }
+
+    input[type="number"], select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+
+    .toggles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px 16px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      align-items: center;
+    }
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: background 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.secondary { background: #242d40; color: var(--text); font-weight: 500; }
+    button.secondary:hover { background: #303b52; }
+    button.small { padding: 6px 11px; font-size: 0.8rem; }
+    button.danger { background: var(--danger); }
+    button.danger:hover { background: var(--danger-hover); }
+
+    .countdown-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: rgba(79, 140, 255, 0.14);
+      border: 1px solid var(--accent);
+      color: #cfe0ff;
+      font-weight: 600;
+      font-size: 1rem;
+      text-align: center;
+    }
+    .countdown-banner.show { display: block; }
+
+    .progress-wrap {
+      height: 8px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s ease;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-top: 8px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .footer-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 8px 0 0;
+    }
+    #fileInput { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Code Autotyper</h1>
+        <span id="osBadge" class="pill">Detecting OS...</span>
+        <span id="stateBadge" class="pill">idle</span>
+      </div>
+      <button id="quitBtn" class="secondary small" title="Stop the local app server">Quit App</button>
+    </header>
+
+    <div id="macAlert" class="alert">
+      <strong>macOS Accessibility Permission Required:</strong> macOS reports <code>AXIsProcessTrusted = False</code> for this process.
+      Open <strong>System Settings → Privacy &amp; Security → Accessibility</strong>, enable your Terminal / Python host app, then restart the app.
+    </div>
+
+    <div class="card">
+      <div class="editor-toolbar">
+        <div class="toolbar-left">
+          <button id="openFileBtn" class="secondary small">Open File...</button>
+          <input id="fileInput" type="file" />
+          <button id="clearBtn" class="secondary small">Clear</button>
+        </div>
+        <div class="toolbar-right">
+          <span id="liveStats" class="stats">0 lines · 0 chars · ~0s</span>
+        </div>
+      </div>
+
+      <textarea id="codeInput" spellcheck="false" placeholder="Paste code or drag-and-drop a file here (exact indentation &amp; syntax will be preserved)..."></textarea>
+
+      <div class="grid">
+        <div class="field">
+          <span>Speed (WPM)</span>
+          <div class="wpm-row">
+            <input id="wpmRange" type="range" min="25" max="2000" step="5" value="95" />
+            <input id="wpm" type="number" min="15" max="2000" value="95" />
+          </div>
+        </div>
+        <label class="field">
+          <span>Countdown (seconds)</span>
+          <input id="countdown" type="number" min="0" max="60" value="10" />
+        </label>
+        <label class="field">
+          <span>Target Editor Mode</span>
+          <select id="mode">
+            <option value="vscode" selected>Smart Code Editor (VS Code / IDE)</option>
+            <option value="raw">Raw Keystrokes (Plain Text)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Target Machine OS</span>
+          <select id="remoteOs">
+            <option value="win" selected>Windows / Linux</option>
+            <option value="mac">macOS</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Keystroke Backend</span>
+          <select id="backend">
+            <option value="auto" selected>Auto (Recommended)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Newline Delay (ms)</span>
+          <input id="newlineMs" type="number" min="40" max="600" step="10" value="160" />
+        </label>
+      </div>
+
+      <div class="toggles">
+        <label class="toggle">
+          <input id="clearIndent" type="checkbox" checked />
+          <span>Clear editor auto-indent on newlines</span>
+        </label>
+        <label class="toggle">
+          <input id="eofStrip" type="checkbox" checked />
+          <span>Strip auto-closed brackets/quotes (new/empty file)</span>
+        </label>
+        <label class="toggle">
+          <input id="dismissAc" type="checkbox" checked />
+          <span>Dismiss autocomplete popup (Esc before Enter)</span>
+        </label>
+        <label class="toggle">
+          <input id="naturalPacing" type="checkbox" checked />
+          <span>Smooth natural typing cadence</span>
+        </label>
+        <label class="toggle">
+          <input id="keepTabs" type="checkbox" />
+          <span>Send literal Tab keys (instead of 4 spaces)</span>
+        </label>
+        <label class="toggle">
+          <input id="normalizeAscii" type="checkbox" checked />
+          <span>Normalize smart quotes &amp; CRLF to plain ASCII</span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="startBtn">Confirm &amp; Start (10s Countdown)</button>
+        <button id="pauseBtn" class="secondary" disabled>Pause (F8)</button>
+        <button id="resumeBtn" class="secondary" disabled>Resume (F8)</button>
+        <button id="stopBtn" class="danger" disabled>Emergency Stop (F9)</button>
+      </div>
+
+      <div id="countdownBanner" class="countdown-banner"></div>
+
+      <div class="progress-wrap">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+      <div class="meta">
+        <span id="statusText">Ready. Paste or load code above, then click Confirm &amp; Start.</span>
+        <span id="percentText">0%</span>
+      </div>
+      <p class="footer-hint">
+        After clicking Start, switch to your target editor window (local or Remote Desktop) before the countdown hits 0.
+        Global hotkeys: <strong>F8</strong> Pause/Resume · <strong>F9</strong> Emergency Stop.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const codeInput = $("codeInput");
+    const fileInput = $("fileInput");
+    const wpmRange = $("wpmRange");
+    const wpmEl = $("wpm");
+    const countdownEl = $("countdown");
+    const modeEl = $("mode");
+    const remoteOsEl = $("remoteOs");
+    const backendEl = $("backend");
+    const newlineMsEl = $("newlineMs");
+
+    const clearIndentEl = $("clearIndent");
+    const eofStripEl = $("eofStrip");
+    const dismissAcEl = $("dismissAc");
+    const naturalPacingEl = $("naturalPacing");
+    const keepTabsEl = $("keepTabs");
+    const normalizeAsciiEl = $("normalizeAscii");
+
+    const startBtn = $("startBtn");
+    const pauseBtn = $("pauseBtn");
+    const resumeBtn = $("resumeBtn");
+    const stopBtn = $("stopBtn");
+    const quitBtn = $("quitBtn");
+
+    const osBadge = $("osBadge");
+    const stateBadge = $("stateBadge");
+    const macAlert = $("macAlert");
+    const liveStats = $("liveStats");
+    const countdownBanner = $("countdownBanner");
+    const progressBar = $("progressBar");
+    const statusText = $("statusText");
+    const percentText = $("percentText");
+
+    function updateStats() {
+      const text = codeInput.value;
+      const lines = text ? text.replace(/\r\n/g, "\n").split("\n").length : 0;
+      const chars = text.length;
+      const wpm = Math.max(15, Number(wpmEl.value) || 95);
+      const cps = (wpm * 5) / 60;
+      const newlineExtra = lines * ((Number(newlineMsEl.value) || 160) / 1000 + (modeEl.value === "vscode" ? 0.16 : 0));
+      const est = chars > 0 ? Math.max(1, Math.round(chars / cps + newlineExtra)) : 0;
+      const estStr = est >= 60 ? `${Math.floor(est / 60)}m ${est % 60}s` : `${est}s`;
+      liveStats.textContent = `${lines} lines · ${chars} chars · ~${estStr}`;
+    }
+
+    function updateStartLabel() {
+      const cd = Number(countdownEl.value || 0);
+      startBtn.textContent = cd > 0 ? `Confirm & Start (${cd}s Countdown)` : "Confirm & Start Now";
+    }
+
+    wpmRange.addEventListener("input", () => { wpmEl.value = wpmRange.value; updateStats(); });
+    wpmEl.addEventListener("input", () => { wpmRange.value = Math.min(2000, Math.max(25, Number(wpmEl.value) || 95)); updateStats(); });
+    countdownEl.addEventListener("input", updateStartLabel);
+    codeInput.addEventListener("input", updateStats);
+    modeEl.addEventListener("change", updateStats);
+    newlineMsEl.addEventListener("input", updateStats);
+
+    // Tab inside textarea inserts 4 spaces.
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const s = codeInput.selectionStart;
+        const end = codeInput.selectionEnd;
+        codeInput.value = codeInput.value.slice(0, s) + "    " + codeInput.value.slice(end);
+        codeInput.selectionStart = codeInput.selectionEnd = s + 4;
+        updateStats();
+      }
+    });
+
+    // File open & drag-and-drop
+    $("openFileBtn").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { codeInput.value = reader.result; updateStats(); };
+      reader.readAsText(file);
+      fileInput.value = "";
+    });
+
+    codeInput.addEventListener("dragover", (e) => { e.preventDefault(); codeInput.classList.add("dragover"); });
+    codeInput.addEventListener("dragleave", () => codeInput.classList.remove("dragover"));
+    codeInput.addEventListener("drop", (e) => {
+      e.preventDefault();
+      codeInput.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { codeInput.value = reader.result; updateStats(); };
+      reader.readAsText(file);
+    });
+
+    $("clearBtn").addEventListener("click", () => { codeInput.value = ""; updateStats(); });
+
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      return { ok: res.ok, data: await res.json() };
+    }
+
+    async function loadInfo() {
+      try {
+        const { data } = await api("/info");
+        const osName = data.host_os === "Darwin" ? "macOS" : data.host_os;
+        osBadge.textContent = `${osName} · Python ${data.python}`;
+        if (data.host_os === "Darwin") {
+          if (data.macos_accessibility === false) {
+            macAlert.classList.add("show");
+          }
+        }
+        const labels = {
+          auto: "Auto (Recommended)",
+          quartz: "macOS Quartz (Hardware Keycodes)",
+          win32: "Windows SendInput (Scan Codes)",
+          pynput: "Pynput (Cross-Platform)",
+        };
+        backendEl.innerHTML = "";
+        for (const b of data.backends || ["auto"]) {
+          const opt = document.createElement("option");
+          opt.value = b;
+          opt.textContent = labels[b] || b;
+          backendEl.appendChild(opt);
+        }
+      } catch (_) {}
+    }
+
+    startBtn.addEventListener("click", async () => {
+      const code = codeInput.value;
+      if (!code.trim()) {
+        statusText.textContent = "Please paste or load some text/code first.";
+        return;
+      }
+      const payload = {
+        code,
+        countdown: Math.max(0, Number(countdownEl.value || 0)),
+        wpm: Number(wpmEl.value || 95),
+        mode: modeEl.value,
+        remote_os: remoteOsEl.value,
+        backend: backendEl.value,
+        newline_delay: (Number(newlineMsEl.value) || 160) / 1000,
+        clear_auto_indent: clearIndentEl.checked,
+        eof_strip_autoclose: eofStripEl.checked,
+        dismiss_autocomplete: dismissAcEl.checked,
+        natural_pacing: naturalPacingEl.checked,
+        keep_tabs: keepTabsEl.checked,
+        normalize_ascii: normalizeAsciiEl.checked,
+      };
+      const res = await api("/type", "POST", payload);
+      if (!res.ok) {
+        statusText.textContent = `Error: ${res.data.error || "Failed to start"}`;
+      } else {
+        statusText.textContent = "Countdown started — switch to your target editor now!";
+      }
+    });
+
+    pauseBtn.addEventListener("click", () => api("/pause", "POST"));
+    resumeBtn.addEventListener("click", () => api("/resume", "POST"));
+    stopBtn.addEventListener("click", () => api("/stop", "POST"));
+    quitBtn.addEventListener("click", async () => {
+      if (!confirm("Shut down the Code Autotyper app?")) return;
+      try { await api("/shutdown", "POST"); } catch (_) {}
+      statusText.textContent = "App server stopped. You can close this tab.";
+      stateBadge.textContent = "stopped";
+      stateBadge.className = "pill stopped";
+    });
+
+    async function pollStatus() {
+      try {
+        const { data } = await api("/status");
+        const st = data.state || "idle";
+        stateBadge.textContent = st;
+        stateBadge.className = `pill ${st}`;
+
+        const pct = data.percent || 0;
+        progressBar.style.width = `${pct}%`;
+        percentText.textContent = `${pct}%`;
+
+        const active = st === "countdown" || st === "typing" || st === "paused";
+        startBtn.disabled = active;
+        pauseBtn.disabled = !(st === "typing" || st === "countdown");
+        resumeBtn.disabled = st !== "paused";
+        stopBtn.disabled = !active;
+
+        if (st === "countdown") {
+          countdownBanner.classList.add("show");
+          countdownBanner.textContent = `Starting in ${data.countdown_remaining}s — click inside your target editor window now!`;
+          statusText.textContent = `Countdown (${data.backend})...`;
+        } else {
+          countdownBanner.classList.remove("show");
+        }
+
+        if (st === "typing") {
+          statusText.textContent = `Typing via ${data.backend} — ${data.lines_total} lines, ${data.chars_total} chars...`;
+        } else if (st === "paused") {
+          statusText.textContent = "Paused — click Resume or press F8 to continue.";
+        } else if (st === "completed") {
+          statusText.textContent = `Completed (${data.lines_total} lines, ${data.chars_total} chars).`;
+        } else if (st === "stopped") {
+          statusText.textContent = "Stopped.";
+        } else if (st === "error") {
+          statusText.textContent = `Error: ${data.error}`;
+        }
+      } catch (_) {}
+    }
+
+    loadInfo();
+    updateStats();
+    updateStartLabel();
+    setInterval(pollStatus, 250);
+    pollStatus();
+  </script>
+</body>
+</html>

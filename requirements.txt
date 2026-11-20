@@ -1,0 +1,6 @@
+# Windows uses Python's built-in ctypes Win32 SendInput (zero extra packages needed).
+# macOS uses Quartz (PyObjC) + pynput for global hotkeys.
+# Linux uses pynput (X11).
+pynput>=1.7.6; sys_platform != "win32"
+pyobjc-framework-Quartz>=9.0; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices>=9.0; sys_platform == "darwin"
